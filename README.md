@@ -154,7 +154,7 @@ sbatch -p <partition> --nodelist=<node> --exclusive --cpus-per-task=16 --mem=32G
        scripts/realindex_timing.sh $B/training_rerun_builds/b1p1_g02 $B/training_rerun_builds/b1p05_g249
 ```
 
-We used `-p gpu --nodelist=genogpu2 --exclusive` (its local disk is the SSD of §3). Both scripts were checked on a laptop on 27 Nov at small size (`SAMPLES=100000 PARTS=8 ROWS=64`): outputs identical across the five modes, the 101 planted samples found by v0.7.1 and by the PRs.
+We used `-p gpu --nodelist=genogpu2 --exclusive` (its local disk is the SSD of §3). Both scripts were checked on a laptop on 27 Nov at small size (`SAMPLES=100000 PARTS=8 ROWS=64`): outputs identical across the five modes, the 101 planted samples found by v0.7.1 and by the PRs. On 10 Dec they were checked again as `sbatch` starts them (from Slurm's copy of the script): the 27 Nov versions stopped at once there, unable to find `common.sh`; this is fixed.
 
 ## What this does not show
 

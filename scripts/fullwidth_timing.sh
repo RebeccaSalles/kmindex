@@ -11,7 +11,10 @@
 #   PROCS    processes for the generator (default 8)
 #   KEEP=1   keep the generated index after the run (default: deleted)
 set -euo pipefail
-source "$(dirname "$0")/common.sh"
+# under sbatch, $0 is Slurm's copy of this script: then look in the folder sbatch was run from
+SCRIPTS=$(dirname "$0"); [[ -f $SCRIPTS/common.sh ]] || SCRIPTS=${SLURM_SUBMIT_DIR:-$PWD}/scripts
+[[ -f $SCRIPTS/common.sh ]] || { echo "scripts/common.sh not found: run sbatch from the kmindex-evidence folder" >&2; exit 9; }
+source "$SCRIPTS/common.sh"
 SRC=${SRC:?set SRC to your kmindex v0.7.1 checkout}
 SAMPLES=${SAMPLES:-26857911}; PARTS=${PARTS:-256}; ROWS=${ROWS:-128}; PROCS=${PROCS:-8}
 IDX=$LOCAL/kmi_ev_fullwidth_$$
@@ -23,7 +26,7 @@ echo "index: $SAMPLES samples, $PARTS files x $ROWS rows = $(( BYTES / 100000000
 { echo "host=$(hostname) $(date -Iseconds) samples=$SAMPLES parts=$PARTS rows=$ROWS fstype=$(df --output=fstype "$LOCAL" | tail -1)"
   lsblk -d -o NAME,ROTA,SIZE,MODEL 2>/dev/null | grep -v loop || true
   echo "ref md5=$(md5sum < "$KM_REF" | cut -c1-12)  pr md5=$(md5sum < "$KM_PR" | cut -c1-12)"; } | tee "$OUT/host.txt"
-python3 "$(dirname "$0")/gen_index.py" "$IDX" --samples "$SAMPLES" --partitions "$PARTS" --rows "$ROWS" --procs "$PROCS" \
+python3 "$SCRIPTS/gen_index.py" "$IDX" --samples "$SAMPLES" --partitions "$PARTS" --rows "$ROWS" --procs "$PROCS" \
   --density 0.3125 --hit-frac 0.001 \
   --header-from "$SRC/tests/data/indexes/pa_index/matrices/matrix_0.cmbf" \
   --repart-from "$SRC/tests/data/indexes/pa_index/repartition_gatb/repartition.minimRepart" | tail -2 | tee -a "$OUT/host.txt"

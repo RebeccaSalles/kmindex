@@ -10,7 +10,10 @@
 #          --export=ALL,KM_REF=...,KM_PR=...,OUT=... scripts/realindex_timing.sh <index dir> ...
 # Settings: those of common.sh (MODES default: ref pr1 pr12 pr123 pr1234). Requirements: README §3.
 set -euo pipefail
-source "$(dirname "$0")/common.sh"
+# under sbatch, $0 is Slurm's copy of this script: then look in the folder sbatch was run from
+SCRIPTS=$(dirname "$0"); [[ -f $SCRIPTS/common.sh ]] || SCRIPTS=${SLURM_SUBMIT_DIR:-$PWD}/scripts
+[[ -f $SCRIPTS/common.sh ]] || { echo "scripts/common.sh not found: run sbatch from the kmindex-evidence folder" >&2; exit 9; }
+source "$SCRIPTS/common.sh"
 (( $# > 0 )) || { echo "usage: $0 <index dir> [...]" >&2; exit 1; }
 CSV=$OUT/realindex_timings.csv
 [[ -f $CSV ]] || echo "design,mode,query_length,query,state,resident_bytes,elapsed_s,user_s,sys_s,maxrss_kb,out_md5" > "$CSV"
@@ -22,7 +25,7 @@ for SRCIDX in "$@"; do
   NEED=$(du -sb "$SRCIDX" | awk '{print $1}'); FREE=$(( $(df --output=avail -B1 "$LOCAL" | tail -1) ))
   (( FREE > NEED + 2000000000 )) || { echo "not enough space in $LOCAL for $NAME ($(( NEED / 1000000000 )) GB)" >&2; exit 6; }
   IDX=$LOCAL/kmi_ev_${NAME}_$$; rm -rf "$IDX"; trap 'rm -rf "$IDX"' EXIT
-  cp -a "$SRCIDX" "$IDX"
+  cp -a "$SRCIDX" "$IDX"; chmod -R u+w "$IDX"
   # kmindex registries store absolute paths (index.json, symlinks): point them at the local copy
   while IFS= read -r -d '' l; do t=$(readlink "$l"); if [[ $t == "$SRCIDX"* ]]; then ln -sfn "$IDX${t#"$SRCIDX"}" "$l"; fi; done < <(find "$IDX" -type l -print0)
   { grep -rlIZ --fixed-strings "$SRCIDX" "$IDX" 2>/dev/null || true; } | xargs -0 -r sed -i "s#$SRCIDX#$IDX#g"
