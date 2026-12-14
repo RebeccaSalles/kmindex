@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <thread>
 
+#include <algorithm>  // bcli.hpp uses std::any_of and std::max_element without including it (gcc 15 needs it)
 #include <bcli/bcli.hpp>
 
 namespace kmq {
