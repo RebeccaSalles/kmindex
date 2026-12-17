@@ -17,6 +17,7 @@
 #include <iomanip>
 #include <mutex>
 #include <unordered_map>
+#include <optional>
 #include <unordered_set>
 
 #include <fmt/format.h>
@@ -356,7 +357,11 @@ namespace kmq {
         sem.acquire(acquire_bytes);
         sem_guard g{sem, acquire_bytes};
         Timer timer;
-        auto infos = global.get(index_name);
+        // KMINDEX_LEAN=1: work on the registry's own entry instead of a full copy with every sample name
+        // (each sub-index is queried by one task only: names are unique at this point)
+        std::optional<index_infos> infos_copy;
+        if (!kmindex_lean()) infos_copy.emplace(global.get(index_name));
+        index_infos& infos = kmindex_lean() ? global.get(index_name) : *infos_copy;
         spdlog::info("Starting '{}' query ({} samples)", infos.name(), infos.nb_samples());
 
         batch_query b(infos.nb_samples(),
