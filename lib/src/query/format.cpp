@@ -311,7 +311,7 @@ namespace kmq {
       {
         auto jj = json({});
         jj["R"] = response.ratios()[i];
-        jj["P"] = response.positions()[i];
+        jj["P"] = response.positions(i);
         j[infos.samples()[i]] = std::move(jj);
       }
     }
@@ -339,7 +339,7 @@ namespace kmq {
         auto jj = json::array({});
         for (auto& r : responses)
         {
-          jj.push_back(r.positions()[i]);
+          jj.push_back(r.positions(i));
         }
         j[infos.samples()[i]]["R"] = v;
         j[infos.samples()[i]]["P"] = std::move(jj);
@@ -369,7 +369,7 @@ namespace kmq {
       {
         auto jjj = json({});
         jjj["R"] = response.ratios()[i];
-        jjj["P"] = response.positions()[i];
+        jjj["P"] = response.positions(i);
         samples[infos.samples()[i]] = std::move(jjj);
       }
     }
@@ -398,7 +398,7 @@ namespace kmq {
     //    os << ',';
     //    write_json_string_to_stream(os, "P");
     //    os << ':';
-    //    write_json_array_to_stream(os, response.positions()[i]);
+    //    write_json_array_to_stream(os, response.positions(i));
     //    os << '}';
     //    some = true;
     //  }
@@ -428,7 +428,7 @@ namespace kmq {
         auto jjj = json::array({});
         for (auto& r : responses)
         {
-          jjj.push_back(r.positions()[i]);
+          jjj.push_back(r.positions(i));
         }
         json sample;
         sample["R"] = v;
@@ -639,7 +639,7 @@ namespace kmq {
       {
         auto jj = json({});
         jj["C"] = response.counts()[i];
-        jj["P"] = response.positions()[i];
+        jj["P"] = response.positions(i);
         jj["R"] = response.ratios()[i];
         j[infos.samples()[i]] = std::move(jj);
       }
@@ -669,7 +669,7 @@ namespace kmq {
         auto jj = json::array({});
         for (auto& r : responses)
         {
-          jj.push_back(r.positions()[i]);
+          jj.push_back(r.positions(i));
         }
 
         j[infos.samples()[i]]["C"] = global[i] / nbq;
@@ -700,7 +700,7 @@ namespace kmq {
     {
       auto jjj = json({});
       jjj["C"] = response.counts()[i];
-      jjj["P"] = response.positions()[i];
+      jjj["P"] = response.positions(i);
       samples[infos.samples()[i]] = std::move(jjj);
     }
     jj["samples"] = std::move(samples);
@@ -726,7 +726,7 @@ namespace kmq {
       auto jjj = json::array({});
       for (auto& r : responses)
       {
-        jjj.push_back(r.positions()[i]);
+        jjj.push_back(r.positions(i));
       }
       json sample;
       sample["C"] = global[i] / nbq;
