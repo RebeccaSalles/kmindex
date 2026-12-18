@@ -39,19 +39,20 @@ namespace kmq {
     if (!m_qr->streamed())   // streamed counters are moved in below, not allocated twice
       m_counts.resize(m_infos.nb_samples(), 0);
 
-    // KMINDEX_FASTCOUNT, per-position output: one result bit per sample and k-mer, kept in the rows (see positions)
-    m_hit_bits = pos && m_infos.bw() == 1 && fast_count();
+    // KMINDEX_FASTCOUNT or KMINDEX_STREAM, per-position output: one result bit per sample and k-mer, kept in the rows (see positions)
+    m_hit_bits = pos && m_infos.bw() == 1 && (m_qr->streamed() || fast_count());
     if (pos && !m_hit_bits)
       m_positions.resize(m_infos.nb_samples());
 
     if (m_qr->streamed())  // counters were updated while the rows streamed in
     {
-      if (pos)
-        throw std::runtime_error("KMINDEX_STREAM does not support per-position output");
+      if (pos && !per_position())   // the rows were not kept
+        throw std::runtime_error("KMINDEX_STREAM: per-position output was not announced (per_position)");
       m_counts = m_qr->take_counts();
       for (std::size_t i = 0; i < m_ratios.size(); ++i)
         m_ratios[i] = m_counts[i] / static_cast<double>(m_nbk);
-      m_qr->free();
+      if (!m_hit_bits)
+        m_qr->free();
       return;
     }
 

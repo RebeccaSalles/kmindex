@@ -7,7 +7,7 @@ namespace kmq {
     : m_name(std::move(name)), m_block_size(((nbits * width) + 7) / 8), m_n(n)
   {
     m_streamed = stream_chunk() > 0 && width == 1;  // no matrix, see kindex::solve_stream
-    if (!m_streamed)
+    if (!m_streamed || per_position())
       m_responses.resize(n * m_block_size, 0);
   }
 

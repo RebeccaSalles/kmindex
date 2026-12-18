@@ -21,19 +21,19 @@ namespace kmq {
 
   // KMINDEX_STREAM=C (C > 0): the rows of a query are read in query order, C k-mers at a time, into a
   // ring of C + z rows, and the per-sample counters are updated as they arrive, so the K x row matrix
-  // of a group is never held. Presence/absence indexes only (width 1), uncompressed, no per-position
-  // output. Unset or 0 = original code.
-  // set by the query command when the output needs per-position results (the row matrix)
-  inline std::atomic<bool>& stream_disabled()
+  // of a group is never held. Presence/absence indexes only (width 1), uncompressed. Unset or 0 = original code.
+  // Set by the query commands when the output gives each k-mer's result per sample: the rows are then kept, and
+  // replaced in place by the k-mers' result bits (one bit per sample and k-mer), see query_result::positions.
+  inline std::atomic<bool>& per_position()
   {
-    static std::atomic<bool> d{false};
-    return d;
+    static std::atomic<bool> p{false};
+    return p;
   }
 
   inline std::size_t stream_chunk()
   {
     static const std::size_t c = [] { const char* e = std::getenv("KMINDEX_STREAM"); return e ? std::strtoul(e, nullptr, 10) : 0UL; }();
-    return stream_disabled() ? 0UL : c;
+    return c;
   }
 
   class query_response

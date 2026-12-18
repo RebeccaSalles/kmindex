@@ -220,13 +220,16 @@ namespace kmq {
             if (wq[t].first != none) last[wq[t].first] = t;
           std::vector<std::uint32_t> counts(N, 0);
           if (nbk == 0) { responses[q]->set_counts(std::move(counts)); continue; }
-          const std::size_t C = std::min(C0, nbk), R = C + z;   // ring never larger than the query needs
-          std::vector<std::uint8_t> ring(R * bs);
+          // ring of C + z rows, never larger than the query needs; per-position output: all the rows, in the response
+          const bool keep = per_position();
+          const std::size_t C = std::min(C0, nbk), R = keep ? n : C + z;
+          std::vector<std::uint8_t> own(keep ? 0 : R * bs);
+          std::uint8_t* const ring = keep ? responses[q]->get(0) : own.data();
           auto ahead = [&](std::size_t t) {
             if (D && t < n && wq[t].first != none) prefetch_file_row(fd(wq[t].first), bs, wq[t].second);
           };
           auto fetch = [&](std::size_t t) {
-            std::uint8_t* dst = ring.data() + (t % R) * bs;
+            std::uint8_t* dst = ring + (t % R) * bs;
             if (wq[t].first == none) { std::memset(dst, 0, bs); return; }
             const int f = fd(wq[t].first);
             const off_t off = static_cast<off_t>(bs * wq[t].second + 49);
@@ -241,7 +244,7 @@ namespace kmq {
           // threads only for wide rows (>= 4096 words, 262k samples, per thread): the counting step runs
           // once per C k-mers, so starting threads for a narrow group would cost more than it saves
           const std::size_t words = (bs + 7) / 8, T = std::max<std::size_t>(1, std::min(T0, words / 4096));
-          std::uint32_t* cnt = counts.data(); const std::uint8_t* rg = ring.data();
+          std::uint32_t* cnt = counts.data(); std::uint8_t* rg = ring;
           auto count = [&](std::size_t a, std::size_t b) {
             auto work = [=](std::size_t w0, std::size_t w1) {
               std::vector<const std::uint8_t*> rp(z + 1);   // the z + 1 rows of k-mer i, located once
@@ -256,6 +259,7 @@ namespace kmq {
                   {
                     std::uint64_t v = 0; std::memcpy(&v, rp[r] + o, nb); acc &= v;
                   }
+                  if (keep) std::memcpy(rg + i * bs + o, &acc, nb);   // row i is not needed after k-mer i
                   while (acc)
                   {
                     const std::size_t s = o * 8 + static_cast<std::size_t>(__builtin_ctzll(acc));
