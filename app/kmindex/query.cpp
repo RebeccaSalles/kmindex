@@ -294,7 +294,7 @@ namespace kmq {
       o->batch_size = 0;
     }
 
-    index global(o->global_index_path);
+    index global(o->global_index_path, o->index_names);
 
     spdlog::info(
       "Global index: '{}'", fs::absolute(o->global_index_path + "/").parent_path().filename().string());

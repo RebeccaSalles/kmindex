@@ -2,6 +2,8 @@
 #define INDEX_HPP_W1NZBQZJ
 
 #include <map>
+#include <string>
+#include <vector>
 #include <kmindex/index/index_infos.hpp>
 #include <kmindex/index/kindex.hpp>
 
@@ -17,7 +19,9 @@ namespace kmq {
     using iterator = map_t::iterator;
 
     public:
-      index(const std::string& index_path);
+      // only: load these sub-indexes and skip the others (empty: all of them). For reading only: save() and update()
+      // write the sub-indexes that are loaded.
+      index(const std::string& index_path, const std::vector<std::string>& only = {});
 
       void add_index(const std::string& name, const std::string& km_path, register_mode rm = register_mode::symlink);
       void remove_index(const std::string& name, bool detach = true);
@@ -41,7 +45,7 @@ namespace kmq {
 
       const std::string& path() const { return m_index_path; }
     private:
-      void init(const std::string& ipath);
+      void init(const std::string& ipath, const std::vector<std::string>& only);
 
     private:
       std::string m_index_path;

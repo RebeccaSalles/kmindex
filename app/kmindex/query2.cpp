@@ -182,29 +182,8 @@ namespace kmq {
 
     Timer gtime;
 
-    spdlog::info("Loading global index: {}", o->global_index_path);
-    Timer load_time;
-    auto index_paths = bc::utils::split(o->global_index_path, ',');
-    index global(index_paths[0]);
-    for (std::size_t i = 1; i < index_paths.size(); ++i)
-    {
-      spdlog::info("Merging additional index: {}", index_paths[i]);
-      index other(index_paths[i]);
-      global.merge(other);
-    }
-    spdlog::info("Global index loaded ({}).", load_time.formatted());
-
-    if (index_paths.size() > 1)
-      spdlog::info("Global index: merged from {} paths", index_paths.size());
-    else
-      spdlog::info(
-        "Global index: '{}'", fs::absolute(o->global_index_path + "/").parent_path().filename().string());
-
-    if (o->index_names.empty())
-    {
-      o->index_names = global.all();
-    }
-    else
+    // --names @file is read first: only the sub-indexes asked are loaded
+    if (!o->index_names.empty())
     {
       if (!o->index_names[0].empty() && o->index_names[0][0] == '@')
       {
@@ -226,6 +205,27 @@ namespace kmq {
           throw kmq_error(fmt::format("No sub-index names in '{}'", names_path));
       }
     }
+
+    spdlog::info("Loading global index: {}", o->global_index_path);
+    Timer load_time;
+    auto index_paths = bc::utils::split(o->global_index_path, ',');
+    index global(index_paths[0], o->index_names);
+    for (std::size_t i = 1; i < index_paths.size(); ++i)
+    {
+      spdlog::info("Merging additional index: {}", index_paths[i]);
+      index other(index_paths[i], o->index_names);
+      global.merge(other);
+    }
+    spdlog::info("Global index loaded ({}).", load_time.formatted());
+
+    if (index_paths.size() > 1)
+      spdlog::info("Global index: merged from {} paths", index_paths.size());
+    else
+      spdlog::info(
+        "Global index: '{}'", fs::absolute(o->global_index_path + "/").parent_path().filename().string());
+
+    if (o->index_names.empty())
+      o->index_names = global.all();
     spdlog::info("Sub-indexes to query: [{}]", fmt::join(o->index_names, ","));
 
     // Duplicate names would query the same sub-index twice and emit duplicate

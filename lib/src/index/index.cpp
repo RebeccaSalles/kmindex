@@ -1,4 +1,5 @@
 #include <map>
+#include <set>
 #include <unistd.h>
 #include <kmindex/index/index.hpp>
 #include <kmindex/index/index_infos.hpp>
@@ -10,16 +11,16 @@
 using json = nlohmann::json;
 namespace kmq {
 
-  index::index(const std::string& index_path)
+  index::index(const std::string& index_path, const std::vector<std::string>& only)
     : m_index_path(fs::absolute(index_path).string())
   {
     if (fs::exists(index_path))
-      init(index_path);
+      init(index_path, only);
     else
       fs::create_directory(index_path);
   }
 
-  void index::init(const std::string& index_path)
+  void index::init(const std::string& index_path, const std::vector<std::string>& only)
   {
     using namespace simdjson;
 
@@ -40,9 +41,13 @@ namespace kmq {
 
     ondemand::object index_obj = data["index"];
 
+    const std::set<std::string> wanted(only.begin(), only.end());
+
     for (ondemand::field e : index_obj)
     {
         std::string key{ e.unescaped_key().value() };
+        if (!wanted.empty() && !wanted.count(key))
+          continue;
         m_indexes[key] = index_infos(key, e.value(), fs::absolute(m_index_path).string());
     }
   }
