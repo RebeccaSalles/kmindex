@@ -19,6 +19,7 @@ namespace kmq {
     public:
 
       void compute_ratios();
+      void compute_ratios_fast();  // 64 samples per word, only the set bits, optional threads
 
       void compute_abs();
 
@@ -32,7 +33,7 @@ namespace kmq {
 
       const std::vector<double>& ratios() const;
 
-      const std::vector<std::vector<std::uint8_t>>& positions() const;
+      std::vector<std::uint8_t> positions(std::size_t sample) const;   // one value per k-mer, for one sample
 
       const std::string& name() const;
 
@@ -42,6 +43,7 @@ namespace kmq {
       std::vector<double> m_ratios;
       std::vector<std::uint32_t> m_counts;
       std::vector<std::vector<std::uint8_t>> m_positions;
+      bool m_hit_bits {false};   // row i of the response holds the result bits of k-mer i (instead of m_positions)
       query_response_t m_qr;
       std::size_t m_z;
       const index_infos& m_infos;

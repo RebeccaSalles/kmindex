@@ -7,8 +7,29 @@
 #include <nonstd/span.hpp>
 
 #include <iostream>
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <thread>
+#include <vector>
 
 namespace kmq {
+
+  // KMINDEX_FASTCOUNT=1: count per-sample hits by ANDing the z+1 rows 64 samples (one 64-bit word) at a time
+  // and visiting only the set bits of the result,
+  // KMINDEX_COUNT_THREADS=n: split the samples into n ranges, one thread each.
+  // Unset = original loop.
+  static bool fast_count()
+  {
+    static const bool f = [] { const char* e = std::getenv("KMINDEX_FASTCOUNT"); return e && e[0] == '1'; }();
+    return f;
+  }
+
+  static std::size_t count_threads()
+  {
+    static const std::size_t t = [] { const char* e = std::getenv("KMINDEX_COUNT_THREADS"); std::size_t v = e ? std::strtoul(e, nullptr, 10) : 1UL; return v ? v : 1UL; }();
+    return t;
+  }
 
   query_result::query_result(query_response_t&& qr, std::size_t z, const index_infos& infos, bool pos)
     : m_qr(std::move(qr)), m_z(z), m_infos(infos), m_nbk(m_qr->nbk() - z)
@@ -16,7 +37,9 @@ namespace kmq {
     m_ratios.resize(m_infos.nb_samples(), 0);
     m_counts.resize(m_infos.nb_samples(), 0);
 
-    if (pos)
+    // KMINDEX_FASTCOUNT, per-position output: one result bit per sample and k-mer, kept in the rows (see positions)
+    m_hit_bits = pos && m_infos.bw() == 1 && fast_count();
+    if (pos && !m_hit_bits)
       m_positions.resize(m_infos.nb_samples());
 
     if (m_infos.bw() > 1)
@@ -35,8 +58,51 @@ namespace kmq {
     }
   }
 
+  void query_result::compute_ratios_fast()
+  {
+    std::uint8_t* data = m_qr->get(0);
+    const bool keep = m_hit_bits;   // per-position output: row i becomes the result bits of k-mer i
+    const std::size_t bs = m_qr->block_size(), words = (bs + 7) / 8, N = m_counts.size(), nbk = m_nbk, z = m_z;
+    std::uint32_t* counts = m_counts.data();
+    auto work = [=](std::size_t w0, std::size_t w1) {
+      for (std::size_t i = 0; i < nbk; ++i)
+      {
+        std::uint8_t* row = data + i * bs;
+        for (std::size_t w = w0; w < w1; ++w)
+        {
+          const std::size_t off = w * 8, n = std::min<std::size_t>(8, bs - off);
+          std::uint64_t acc = ~0ULL;
+          for (std::size_t r = 0; r <= z; ++r)
+          {
+            std::uint64_t v = 0; std::memcpy(&v, row + r * bs + off, n); acc &= v;
+          }
+          if (keep) std::memcpy(row + off, &acc, n);   // not read again: k-mer i + 1 starts at row i + 1
+          while (acc)
+          {
+            const std::size_t s = off * 8 + static_cast<std::size_t>(__builtin_ctzll(acc));
+            if (s < N) ++counts[s];
+            acc &= acc - 1;
+          }
+        }
+      }
+    };
+    const std::size_t T = std::min(count_threads(), words ? words : 1);
+    if (T <= 1) work(0, words);
+    else
+    {
+      std::vector<std::thread> th;
+      for (std::size_t k = 0; k < T; ++k) th.emplace_back(work, words * k / T, words * (k + 1) / T);
+      for (auto& x : th) x.join();
+    }
+    for (std::size_t i = 0; i < N; ++i)
+      m_ratios[i] = m_counts[i] / static_cast<double>(m_nbk);
+    if (!keep)
+      m_qr->free();
+  }
+
   void query_result::compute_ratios()
   {
+    if (fast_count()) { compute_ratios_fast(); return; }
     const uint8_t* data = m_qr->get(0);
 
     std::vector<uint8_t> kres(m_qr->block_size(), 255);
@@ -73,6 +139,7 @@ namespace kmq {
 
   void query_result::compute_ratios_pos()
   {
+    if (fast_count()) { compute_ratios_fast(); return; }
     const uint8_t* data = m_qr->get(0);
 
     std::vector<uint8_t> kres(m_qr->block_size(), 255);
@@ -212,9 +279,14 @@ namespace kmq {
     return m_ratios;
   }
 
-  const std::vector<std::vector<std::uint8_t>>& query_result::positions() const
+  std::vector<std::uint8_t> query_result::positions(std::size_t sample) const
   {
-    return m_positions;
+    if (!m_hit_bits)
+      return m_positions[sample];
+    std::vector<std::uint8_t> p(m_nbk);
+    for (std::size_t i = 0; i < m_nbk; ++i)
+      p[i] = (m_qr->get(i)[sample / 8] >> (sample % 8)) & 1;
+    return p;
   }
 
   const std::string& query_result::name() const
