@@ -264,6 +264,7 @@ namespace kmq {
     }
 
     bool with_positions = o->format == format::json_with_positions || o->format == format::jsonl_with_positions;
+    per_position() = with_positions;   // KMINDEX_STREAM keeps the rows for this output
     const bool json_family = o->format == format::json || o->format == format::json_with_positions;
     const std::string staging_dir = fmt::format("{}/.staging", o->output);
 

@@ -310,6 +310,8 @@ namespace kmq {
     if (!o->single.empty())
       spdlog::warn("--single-query: all query results are kept in memory");
 
+    per_position() = o->format == format::json_with_positions || o->format == format::jsonl_with_positions;
+
     for (auto& index_name : o->index_names)
     {
       Timer timer;
